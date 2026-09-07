@@ -1,27 +1,36 @@
 {
-  "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "daily-pause",
-  "main": "worker/index.ts",
-  "compatibility_date": "2026-09-01",
-  "assets": {
-    "directory": "./dist",
-    "binding": "ASSETS",
-    "not_found_handling": "none"
-  },
-  "d1_databases": [
-    {
-      "binding": "DB",
-      "database_name": "daily-pause",
-      "database_id": "replace-with-your-d1-database-id"
-    }
-  ],
-  "queues": {
-    "producers": [
-      { "binding": "PUSH_QUEUE", "queue": "daily-pause-push" }
-    ],
-    "consumers": [
-      { "queue": "daily-pause-push", "max_batch_size": 10, "max_retries": 3 }
-    ]
-  },
-  "observability": { "enabled": true }
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "daily-pause",
+	"main": "worker/index.ts",
+	"compatibility_date": "2026-09-01",
+	"assets": {
+		"directory": "./dist",
+		"binding": "ASSETS",
+		"not_found_handling": "none"
+	},
+	"d1_databases": [
+		{
+			"binding": "DB",
+			"database_name": "daily-pause",
+			"database_id": "98d62b4d-6fbf-4356-be92-896e1dfa4b43"
+		}
+	],
+	"queues": {
+		"producers": [
+			{
+				"binding": "PUSH_QUEUE",
+				"queue": "daily-pause-push"
+			}
+		],
+		"consumers": [
+			{
+				"queue": "daily-pause-push",
+				"max_batch_size": 10,
+				"max_retries": 3
+			}
+		]
+	},
+	"observability": {
+		"enabled": true
+	}
 }
