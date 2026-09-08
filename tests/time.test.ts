@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { angleFromDuration, clampDuration, durationFromAngle, formatDuration, makeSession, remainingSeconds, statusAt } from '../src/lib/time'
+import { angleFromDuration, clampDuration, durationFromAngle, formatDuration, makeSession, makeUntimedSession, pauseSession, remainingSeconds, resumeSession, statusAt } from '../src/lib/time'
 
 describe('duration helpers', () => {
   it('clamps the timer to one second through thirty minutes', () => {
@@ -32,5 +32,25 @@ describe('session state machine', () => {
     expect(statusAt(session, 70_000)).toBe('prayer')
     expect(statusAt(session, 190_000)).toBe('awaitingSave')
     expect(remainingSeconds(session, 70_250)).toBe(120)
+  })
+
+  it('supports custom and skipped prayer phases', () => {
+    expect(makeSession(600, 1_000, 300).prayerAt).toBe(301_000)
+    expect(makeSession(300, 1_000, 300).prayerAt).toBeUndefined()
+    expect(makeSession(600, 1_000, null).prayerAt).toBeUndefined()
+  })
+
+  it('freezes and shifts a session when paused and resumed', () => {
+    const session = makeSession(600, 1_000, 120)
+    const paused = pauseSession(session, 101_000)
+    expect(remainingSeconds(paused, 501_000)).toBe(500)
+    const resumed = resumeSession(paused, 201_000)
+    expect(resumed.endsAt).toBe(701_000)
+    expect(resumed.prayerAt).toBe(581_000)
+    expect(resumed.status).toBe('active')
+  })
+
+  it('creates an untimed recoverable draft', () => {
+    expect(makeUntimedSession(1_000)).toMatchObject({ mode: 'untimed', status: 'draft', durationSeconds: 0 })
   })
 })

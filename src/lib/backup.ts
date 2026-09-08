@@ -1,9 +1,10 @@
+import { normalizeSession, normalizeSettings } from './db'
 import type { AppSettings, BackupFile, ReflectionSession } from '../types'
 
 export function createBackup(settings: AppSettings, sessions: ReflectionSession[]): BackupFile {
   return {
     format: 'daily-pause-backup',
-    version: 1,
+    version: 2,
     exportedAt: new Date().toISOString(),
     settings,
     sessions,
@@ -13,10 +14,16 @@ export function createBackup(settings: AppSettings, sessions: ReflectionSession[
 export function parseBackup(value: unknown): BackupFile {
   if (!value || typeof value !== 'object') throw new Error('This is not a Daily Pause backup.')
   const backup = value as Partial<BackupFile>
-  if (backup.format !== 'daily-pause-backup' || backup.version !== 1 || !backup.settings || !Array.isArray(backup.sessions)) {
+  if (backup.format !== 'daily-pause-backup' || ![1, 2].includes(Number(backup.version)) || !backup.settings || !Array.isArray(backup.sessions)) {
     throw new Error('This backup format is not supported.')
   }
-  return backup as BackupFile
+  return {
+    format: 'daily-pause-backup',
+    version: 2,
+    exportedAt: backup.exportedAt ?? new Date().toISOString(),
+    settings: normalizeSettings(backup.settings),
+    sessions: backup.sessions.map(normalizeSession),
+  }
 }
 
 export function downloadBackup(backup: BackupFile): void {

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { Bell, BellOff, Check, Download, ExternalLink, LockKeyhole, Music2, Smartphone, Upload } from 'lucide-react'
+import { Bell, BellOff, Check, Clock3, Download, ExternalLink, LockKeyhole, Music2, Smartphone, Upload } from 'lucide-react'
+import { PrayerTimingControl } from '../components/PrayerTimingControl'
 import { createBackup, downloadBackup, parseBackup } from '../lib/backup'
 import { disablePush, enablePush } from '../lib/api'
 import { getSessions, getSettings, putSettings, replaceAllData } from '../lib/db'
@@ -80,6 +81,8 @@ export function SettingsPage() {
       <section className="settings-card"><div className="settings-title"><Music2 /><div><h2>Reflection playlist</h2><p>Paste one Spotify playlist to keep close during sessions.</p></div></div><input value={playlist} onChange={(e) => setPlaylist(e.target.value)} placeholder="https://open.spotify.com/playlist/…" aria-label="Spotify playlist URL" /><button className="secondary-button" onClick={() => void savePlaylist()}>Save playlist</button></section>
 
       <section className="settings-card"><div className="settings-title">{settings.notificationsEnabled ? <Bell /> : <BellOff />}<div><h2>Prayer and ending alerts</h2><p>On iPhone, install Daily Pause to the Home Screen before enabling notifications.</p></div></div><button className="secondary-button" onClick={() => void toggleNotifications()}>{settings.notificationsEnabled ? 'Turn notifications off' : 'Enable notifications'}</button></section>
+
+      <section className="settings-card"><div className="settings-title"><Clock3 /><div><h2>Default prayer timing</h2><p>Choose how much time remains when prayer begins. You can override this for one session on the pause screen.</p></div></div><PrayerTimingControl value={settings.defaultPrayerLeadSeconds} onChange={(defaultPrayerLeadSeconds) => void update({ ...settings, defaultPrayerLeadSeconds }, 'Prayer timing saved')} /></section>
 
       <section className="settings-card"><div className="settings-title"><Smartphone /><div><h2>Appearance</h2><p>Follow your iPhone, or choose a theme here.</p></div></div><div className="segmented" role="group" aria-label="Appearance">{(['system', 'light', 'dark'] as const).map((appearance) => <button key={appearance} className={settings.appearance === appearance ? 'selected' : ''} onClick={() => { const next = { ...settings, appearance }; applyAppearance(appearance); void update(next) }}>{appearance}</button>)}</div></section>
 

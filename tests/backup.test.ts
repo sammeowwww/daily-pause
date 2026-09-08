@@ -10,6 +10,7 @@ const settings: AppSettings = {
   notificationsEnabled: false,
   installationId: 'test-device',
   appearance: 'system',
+  defaultPrayerLeadSeconds: 120,
 }
 
 describe('journal backup', () => {
@@ -17,6 +18,18 @@ describe('journal backup', () => {
     const backup = createBackup(settings, [makeSession(60, 1_000)])
     expect(parseBackup(backup).sessions).toHaveLength(1)
     expect(backup.format).toBe('daily-pause-backup')
+    expect(backup.version).toBe(2)
+  })
+
+  it('upgrades a version one backup without losing reflections', () => {
+    const legacy = { ...createBackup(settings, [makeSession(60, 1_000)]), version: 1 }
+    delete (legacy.settings as Partial<AppSettings>).defaultPrayerLeadSeconds
+    delete (legacy.sessions[0] as Partial<(typeof legacy.sessions)[number]>).mode
+    delete (legacy.sessions[0] as Partial<(typeof legacy.sessions)[number]>).title
+    const restored = parseBackup(legacy)
+    expect(restored.version).toBe(2)
+    expect(restored.settings.defaultPrayerLeadSeconds).toBe(120)
+    expect(restored.sessions[0]).toMatchObject({ mode: 'timed', title: '' })
   })
 
   it('rejects unknown files', () => {

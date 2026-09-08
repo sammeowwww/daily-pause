@@ -1,8 +1,9 @@
 import { openDB, type DBSchema } from 'idb'
 import type { AppSettings, PassageCacheEntry, ReflectionSession } from '../types'
+import { verseRowsFromText } from './scripture'
 
 const DB_NAME = 'daily-pause'
-const DB_VERSION = 1
+const DB_VERSION = 2
 const PASSAGE_CACHE_LIMIT = 450
 
 interface DailyPauseDB extends DBSchema {
@@ -16,7 +17,8 @@ interface DailyPauseDB extends DBSchema {
 }
 
 const database = openDB<DailyPauseDB>(DB_NAME, DB_VERSION, {
-  upgrade(db) {
+  upgrade(db, oldVersion) {
+    if (oldVersion >= 1) return
     const sessions = db.createObjectStore('sessions', { keyPath: 'id' })
     sessions.createIndex('by-status', 'status')
     sessions.createIndex('by-updated', 'updatedAt')
@@ -34,13 +36,27 @@ function defaultSettings(): AppSettings {
     notificationsEnabled: false,
     installationId: crypto.randomUUID(),
     appearance: 'system',
+    defaultPrayerLeadSeconds: 2 * 60,
+  }
+}
+
+export function normalizeSettings(settings: AppSettings): AppSettings {
+  return { ...settings, defaultPrayerLeadSeconds: settings.defaultPrayerLeadSeconds ?? 2 * 60 }
+}
+
+export function normalizeSession(session: ReflectionSession): ReflectionSession {
+  const legacy = session as ReflectionSession & { mode?: 'timed' | 'untimed'; title?: string }
+  return {
+    ...session,
+    mode: legacy.mode ?? 'timed',
+    title: legacy.title ?? '',
   }
 }
 
 export async function getSettings(): Promise<AppSettings> {
   const db = await database
   const stored = await db.get('settings', 'settings')
-  if (stored) return stored
+  if (stored) return normalizeSettings(stored)
   const settings = defaultSettings()
   await db.put('settings', settings)
   return settings
@@ -58,17 +74,18 @@ export async function putSession(session: ReflectionSession): Promise<void> {
 
 export async function getSession(id: string): Promise<ReflectionSession | undefined> {
   const db = await database
-  return db.get('sessions', id)
+  const session = await db.get('sessions', id)
+  return session ? normalizeSession(session) : undefined
 }
 
 export async function getSessions(): Promise<ReflectionSession[]> {
   const db = await database
-  return (await db.getAll('sessions')).sort((a, b) => b.updatedAt - a.updatedAt)
+  return (await db.getAll('sessions')).map(normalizeSession).sort((a, b) => b.updatedAt - a.updatedAt)
 }
 
 export async function getUnfinishedSession(): Promise<ReflectionSession | undefined> {
   const sessions = await getSessions()
-  return sessions.find((session) => ['active', 'prayer', 'awaitingSave'].includes(session.status))
+  return sessions.find((session) => ['draft', 'active', 'prayer', 'paused', 'awaitingSave'].includes(session.status))
 }
 
 export async function deleteSession(id: string): Promise<void> {
@@ -80,8 +97,8 @@ export async function replaceAllData(settings: AppSettings, sessions: Reflection
   const db = await database
   const tx = db.transaction(['settings', 'sessions'], 'readwrite')
   await tx.objectStore('sessions').clear()
-  await tx.objectStore('settings').put(settings)
-  for (const session of sessions) await tx.objectStore('sessions').put(session)
+  await tx.objectStore('settings').put(normalizeSettings(settings))
+  for (const session of sessions) await tx.objectStore('sessions').put(normalizeSession(session))
   await tx.done
 }
 
@@ -91,7 +108,8 @@ export function passageKey(reference: string): string {
 
 export async function getCachedPassage(reference: string): Promise<PassageCacheEntry | undefined> {
   const db = await database
-  return db.get('passages', passageKey(reference))
+  const passage = await db.get('passages', passageKey(reference))
+  return passage ? { ...passage, verses: passage.verses ?? verseRowsFromText(passage.text) } : undefined
 }
 
 export async function cachePassage(entry: Omit<PassageCacheEntry, 'key' | 'cachedAt'>): Promise<void> {

@@ -1,4 +1,5 @@
-export type SessionStatus = 'active' | 'prayer' | 'awaitingSave' | 'saved' | 'cancelled'
+export type SessionStatus = 'draft' | 'active' | 'prayer' | 'paused' | 'awaitingSave' | 'saved' | 'cancelled'
+export type ReflectionMode = 'timed' | 'untimed'
 
 export interface BibleSelection {
   reference: string
@@ -10,9 +11,14 @@ export interface BibleSelection {
 
 export interface ReflectionSession {
   id: string
+  mode: ReflectionMode
+  title: string
   startedAt: number
-  endsAt: number
+  endsAt?: number
   prayerAt?: number
+  prayerLeadSeconds?: number | null
+  pausedAt?: number
+  statusBeforePause?: 'active' | 'prayer'
   durationSeconds: number
   status: SessionStatus
   notes: string
@@ -29,6 +35,13 @@ export interface AppSettings {
   notificationsEnabled: boolean
   installationId: string
   appearance: 'system' | 'light' | 'dark'
+  defaultPrayerLeadSeconds: number | null
+}
+
+export interface ScriptureVerse {
+  id: string
+  label: string
+  text: string
 }
 
 export interface ScriptureResult {
@@ -36,6 +49,7 @@ export interface ScriptureResult {
   canonical: string
   text: string
   verseCount: number
+  verses?: ScriptureVerse[]
 }
 
 export interface PassageCacheEntry extends ScriptureResult {
@@ -45,7 +59,7 @@ export interface PassageCacheEntry extends ScriptureResult {
 
 export interface BackupFile {
   format: 'daily-pause-backup'
-  version: 1
+  version: 2
   exportedAt: string
   settings: AppSettings
   sessions: ReflectionSession[]
