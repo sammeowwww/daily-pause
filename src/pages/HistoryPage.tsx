@@ -19,7 +19,7 @@ export function HistoryPage() {
           {sessions.map((session) => (
             <Link className="timeline-item" to={`/reflection/${session.id}`} key={session.id}>
               <div className="timeline-date"><strong>{new Date(session.savedAt ?? session.updatedAt).toLocaleDateString(undefined, { day: '2-digit' })}</strong><span>{new Date(session.savedAt ?? session.updatedAt).toLocaleDateString(undefined, { month: 'short' })}</span></div>
-              <div className="timeline-copy"><div className="row-between"><strong>{new Date(session.savedAt ?? session.updatedAt).toLocaleDateString(undefined, { weekday: 'long', year: 'numeric' })}</strong><span>{formatDuration(session.durationSeconds)}</span></div>{session.bible && <small><BookOpen size={13} /> {session.bible.canonical}</small>}<p>{session.notes || 'A quiet reflection without written notes.'}</p></div>
+              <div className="timeline-copy"><div className="row-between"><strong>{session.title.trim() || 'Untitled reflection'}</strong><span>{session.mode === 'untimed' ? 'Untimed' : formatDuration(session.durationSeconds)}</span></div><small>{new Date(session.savedAt ?? session.updatedAt).toLocaleDateString(undefined, { weekday: 'long', year: 'numeric' })}</small>{session.bible && <small><BookOpen size={13} /> {session.bible.canonical}</small>}<p>{session.notes || 'A quiet reflection without written notes.'}</p></div>
               <ChevronRight size={19} />
             </Link>
           ))}

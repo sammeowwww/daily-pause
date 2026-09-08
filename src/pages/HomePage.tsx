@@ -22,12 +22,12 @@ export function HomePage() {
         <span className="eyebrow"><Feather size={16} /> Make room to be still</span>
         <h1>A quiet moment<br />for what matters.</h1>
         <p>Set aside the noise, reflect honestly, and end in prayer.</p>
-        <Link className="primary-button" to="/new"><Clock3 size={19} /> Begin a pause</Link>
+        <Link className="primary-button" to="/new"><Clock3 size={19} /> Begin or write a reflection</Link>
       </section>
 
       {unfinished && (
         <Link className="resume-card" to={`/session/${unfinished.id}`}>
-          <div><span className="eyebrow">Your reflection is waiting</span><h2>{unfinished.status === 'awaitingSave' ? 'Finish and save your notes' : 'Return to your pause'}</h2></div>
+          <div><span className="eyebrow">Your reflection is waiting</span><h2>{unfinished.status === 'awaitingSave' ? 'Finish and save your notes' : unfinished.mode === 'untimed' ? 'Continue writing your reflection' : unfinished.status === 'paused' ? 'Resume your paused reflection' : 'Return to your pause'}</h2></div>
           <ArrowRight aria-hidden="true" />
         </Link>
       )}
@@ -38,10 +38,11 @@ export function HomePage() {
       </section>
 
       {latest && (
-        <section>
+        <section className="latest-reflection">
           <div className="section-heading"><div><span className="eyebrow">From your journal</span><h2>Your latest reflection</h2></div><Link to="/history" className="text-link">View all</Link></div>
           <Link className="reflection-preview" to={`/reflection/${latest.id}`}>
-            <div className="row-between"><strong>{new Date(latest.savedAt ?? latest.updatedAt).toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' })}</strong><span>{formatDuration(latest.durationSeconds)}</span></div>
+            <div className="row-between"><strong>{latest.title.trim() || 'Untitled reflection'}</strong><span>{latest.mode === 'untimed' ? 'Untimed' : formatDuration(latest.durationSeconds)}</span></div>
+            <small>{new Date(latest.savedAt ?? latest.updatedAt).toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' })}</small>
             {latest.bible && <small>{latest.bible.canonical}</small>}
             <p>{latest.notes || 'A quiet reflection without written notes.'}</p>
           </Link>
