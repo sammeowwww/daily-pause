@@ -14,6 +14,8 @@ export function SessionPage() {
   const [settings, setSettings] = useState<AppSettings>()
   const [now, setNow] = useState(Date.now())
   const [endOpen, setEndOpen] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [saveError, setSaveError] = useState('')
   const notesRef = useRef<HTMLTextAreaElement>(null)
   const cursorRef = useRef({ start: 0, end: 0 })
   const lastPhase = useRef<string | undefined>(undefined)
@@ -68,7 +70,9 @@ export function SessionPage() {
   }
 
   async function finish() {
-    if (!session) return
+    if (!session || saving) return
+    setSaving(true)
+    setSaveError('')
     const saved: ReflectionSession = {
       ...session,
       title: session.title.trim(),
@@ -79,8 +83,13 @@ export function SessionPage() {
       statusBeforePause: undefined,
       updatedAt: Date.now(),
     }
-    await putSession(saved)
-    navigate(`/reflection/${saved.id}`, { replace: true })
+    try {
+      await putSession(saved)
+      navigate('/history', { replace: true })
+    } catch {
+      setSaveError('Your reflection could not be saved. Please try again.')
+      setSaving(false)
+    }
   }
 
   async function pauseTimer() {
@@ -133,12 +142,13 @@ export function SessionPage() {
       {isPaused && <aside className="paused-callout"><Pause size={22} /><div><h2>Your timer is paused.</h2><p>Your writing is still saved. Resume whenever you are ready.</p></div></aside>}
       {isPrayer && <aside className="prayer-callout"><span>Final moments</span><h2>Bring the day before God.</h2><p>Offer what is weighing on you, give thanks, and make space to listen.</p></aside>}
       {isComplete && <aside className="complete-callout"><Check /><div><h2>Your time is complete.</h2><p>There is no rush. Finish writing, then save when you are ready.</p></div></aside>}
+      {saveError && <p className="form-error" role="alert">{saveError}</p>}
       {settings?.spotifyPlaylistUrl && <a className="spotify-button" href={settings.spotifyPlaylistUrl} target="_blank" rel="noreferrer"><Music2 size={19} /><span>Open reflection playlist</span><ExternalLink size={16} /></a>}
 
       <label className="title-field"><span className="eyebrow">Title <small>optional</small></span><input maxLength={120} value={session.title} onChange={(event) => update({ title: event.target.value })} placeholder="Give this reflection a title" /></label>
       <label className="notes-editor"><span className="eyebrow">Your reflection</span><textarea ref={notesRef} value={session.notes} onSelect={rememberCursor} onBlur={rememberCursor} onChange={(event) => { cursorRef.current = { start: event.target.selectionStart, end: event.target.selectionEnd }; update({ notes: event.target.value }) }} placeholder="What is on your heart today? You can also paste a lyric and add its song or artist here…" /><small>Saved privately on this device as you type.</small></label>
       <ScriptureSearch selection={session.bible} onSelect={(bible: BibleSelection | undefined) => update({ bible })} onInsertQuote={insertQuote} />
-      {(untimed || isComplete) && <button className="primary-button wide" onClick={() => void finish()}><Save size={19} /> Save reflection</button>}
+      {(untimed || isComplete) && <button className="primary-button wide" disabled={saving} onClick={() => void finish()}><Save size={19} /> {saving ? 'Saving…' : 'Save reflection'}</button>}
       {untimed && <button className="danger-button wide" onClick={() => setEndOpen(true)}>Discard draft</button>}
 
       {endOpen && <div className="modal-backdrop" role="presentation"><div className="modal" role="dialog" aria-modal="true" aria-labelledby="end-title"><span className="eyebrow">{untimed ? 'Discard this draft?' : 'End this pause?'}</span><h2 id="end-title">{untimed ? 'Your writing will be deleted.' : 'Your writing will be kept.'}</h2><p>{untimed ? 'This cannot be undone.' : 'The timer and alerts will stop. You can finish your notes and save the reflection.'}</p><div className="stack compact">{!untimed && <button className="primary-button" onClick={() => void endEarly()}>End pause and keep notes</button>}<button className="danger-button" onClick={() => void discard()}>Discard reflection</button><button className="text-button" onClick={() => setEndOpen(false)}>Continue reflecting</button></div></div></div>}
