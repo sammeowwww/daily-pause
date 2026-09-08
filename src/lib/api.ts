@@ -21,13 +21,15 @@ export async function scheduleSessionNotifications(
   settings: AppSettings,
 ): Promise<void> {
   if (!settings.notificationsEnabled) return
+  if (!session.endsAt || session.status === 'paused' || session.mode === 'untimed') return
   await jsonRequest('/api/sessions/schedule', {
     method: 'POST',
     body: JSON.stringify({
       installationId: settings.installationId,
       sessionId: session.id,
-      prayerAt: session.prayerAt,
+      prayerAt: session.prayerAt && session.prayerAt > Date.now() ? session.prayerAt : undefined,
       endsAt: session.endsAt,
+      scheduleToken: crypto.randomUUID(),
     }),
   })
 }

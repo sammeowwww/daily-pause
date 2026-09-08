@@ -11,6 +11,7 @@ CREATE TABLE IF NOT EXISTS notification_sessions (
   ends_at INTEGER NOT NULL,
   status TEXT NOT NULL CHECK (status IN ('active', 'cancelled', 'complete')),
   created_at INTEGER NOT NULL,
+  schedule_token TEXT,
   FOREIGN KEY (installation_id) REFERENCES subscriptions(installation_id) ON DELETE CASCADE
 );
 

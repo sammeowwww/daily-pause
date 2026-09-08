@@ -13,6 +13,7 @@ interface Env {
 interface PushJob {
   sessionId: string
   type: 'prayer' | 'ending'
+  scheduleToken: string
 }
 
 interface PushBody {
@@ -28,6 +29,16 @@ function json(value: unknown, status = 200): Response {
 
 function error(message: string, status = 400): Response {
   return json({ error: message }, status)
+}
+
+function verseRowsFromText(text: string): Array<{ id: string; label: string; text: string }> {
+  const matches = [...text.matchAll(/\[(\d+[a-z]?)\]\s*/gi)]
+  if (!matches.length) return text.trim() ? [{ id: 'verse-1', label: '', text: text.trim() }] : []
+  return matches.map((match, index) => {
+    const start = (match.index ?? 0) + match[0].length
+    const end = matches[index + 1]?.index ?? text.length
+    return { id: `verse-${index}-${match[1]}`, label: match[1], text: text.slice(start, end).replace(/\s+/g, ' ').trim() }
+  }).filter((verse) => verse.text)
 }
 
 function sameOrigin(request: Request): boolean {
@@ -58,6 +69,10 @@ async function scripture(request: Request, env: Env): Promise<Response> {
   endpoint.searchParams.set('include-short-copyright', 'false')
   endpoint.searchParams.set('include-passage-references', 'false')
   endpoint.searchParams.set('include-verse-numbers', 'true')
+  endpoint.searchParams.set('include-first-verse-numbers', 'true')
+  endpoint.searchParams.set('indent-poetry', 'false')
+  endpoint.searchParams.set('indent-paragraphs', '0')
+  endpoint.searchParams.set('line-length', '0')
   const response = await fetch(endpoint, { headers: { Authorization: `Token ${env.ESV_API_TOKEN}` } })
   if (response.status === 404) return error('That passage was not found.', 404)
   if (!response.ok) return error('The Scripture service is temporarily unavailable.', 502)
@@ -65,7 +80,8 @@ async function scripture(request: Request, env: Env): Promise<Response> {
   const text = data.passages?.join('\n').trim()
   if (!text || !data.canonical) return error('That passage was not found.', 404)
   const verseLabels = text.match(/\[\d+[a-z]?\]/gi)
-  return json({ query: data.query ?? reference, canonical: data.canonical, text, verseCount: Math.max(1, verseLabels?.length ?? 1) })
+  const verses = verseRowsFromText(text)
+  return json({ query: data.query ?? reference, canonical: data.canonical, text, verseCount: Math.max(1, verseLabels?.length ?? 1), verses })
 }
 
 async function pushRoutes(request: Request, env: Env, path: string): Promise<Response> {
@@ -97,7 +113,7 @@ async function pushRoutes(request: Request, env: Env, path: string): Promise<Res
 
 async function sessionRoutes(request: Request, env: Env, path: string): Promise<Response> {
   if (!sameOrigin(request)) return error('Cross-origin requests are not allowed.', 403)
-  const data = await body<{ installationId?: string; sessionId?: string; prayerAt?: number; endsAt?: number }>(request)
+  const data = await body<{ installationId?: string; sessionId?: string; prayerAt?: number; endsAt?: number; scheduleToken?: string }>(request)
   if (!data.installationId || !data.sessionId || data.installationId.length > 80 || data.sessionId.length > 80) return error('Session identifiers are invalid.')
 
   if (path === '/api/sessions/cancel' && request.method === 'POST') {
@@ -108,15 +124,16 @@ async function sessionRoutes(request: Request, env: Env, path: string): Promise<
 
   if (path === '/api/sessions/schedule' && request.method === 'POST') {
     const now = Date.now()
+    const scheduleToken = data.scheduleToken && data.scheduleToken.length <= 80 ? data.scheduleToken : crypto.randomUUID()
     if (!Number.isFinite(data.endsAt) || data.endsAt! <= now || data.endsAt! > now + 31 * 60 * 1000) return error('The session ending time is invalid.')
     if (data.prayerAt != null && (!Number.isFinite(data.prayerAt) || data.prayerAt <= now || data.prayerAt >= data.endsAt!)) return error('The prayer time is invalid.')
     const subscription = await env.DB.prepare('SELECT installation_id FROM subscriptions WHERE installation_id = ?').bind(data.installationId).first()
     if (!subscription) return error('Enable notifications before scheduling a session.', 409)
-    await env.DB.prepare(`INSERT INTO notification_sessions (session_id, installation_id, prayer_at, ends_at, status, created_at)
-      VALUES (?, ?, ?, ?, 'active', ?) ON CONFLICT(session_id) DO UPDATE SET installation_id = excluded.installation_id, prayer_at = excluded.prayer_at, ends_at = excluded.ends_at, status = 'active'`)
-      .bind(data.sessionId, data.installationId, data.prayerAt ?? null, data.endsAt, now).run()
-    if (data.prayerAt) await env.PUSH_QUEUE.send({ sessionId: data.sessionId, type: 'prayer' }, { delaySeconds: Math.max(0, Math.floor((data.prayerAt - now) / 1000)) })
-    await env.PUSH_QUEUE.send({ sessionId: data.sessionId, type: 'ending' }, { delaySeconds: Math.max(0, Math.floor((data.endsAt! - now) / 1000)) })
+    await env.DB.prepare(`INSERT INTO notification_sessions (session_id, installation_id, prayer_at, ends_at, status, created_at, schedule_token)
+      VALUES (?, ?, ?, ?, 'active', ?, ?) ON CONFLICT(session_id) DO UPDATE SET installation_id = excluded.installation_id, prayer_at = excluded.prayer_at, ends_at = excluded.ends_at, status = 'active', schedule_token = excluded.schedule_token`)
+      .bind(data.sessionId, data.installationId, data.prayerAt ?? null, data.endsAt, now, scheduleToken).run()
+    if (data.prayerAt) await env.PUSH_QUEUE.send({ sessionId: data.sessionId, type: 'prayer', scheduleToken }, { delaySeconds: Math.max(0, Math.floor((data.prayerAt - now) / 1000)) })
+    await env.PUSH_QUEUE.send({ sessionId: data.sessionId, type: 'ending', scheduleToken }, { delaySeconds: Math.max(0, Math.floor((data.endsAt! - now) / 1000)) })
     return json({ ok: true })
   }
   return error('Not found.', 404)
@@ -129,10 +146,10 @@ async function serveAsset(request: Request, env: Env): Promise<Response> {
 }
 
 async function sendPush(job: PushJob, env: Env): Promise<void> {
-  const row = await env.DB.prepare(`SELECT n.status, n.installation_id, s.subscription_json
+  const row = await env.DB.prepare(`SELECT n.status, n.installation_id, n.schedule_token, s.subscription_json
     FROM notification_sessions n JOIN subscriptions s ON s.installation_id = n.installation_id
-    WHERE n.session_id = ?`).bind(job.sessionId).first<{ status: string; installation_id: string; subscription_json: string }>()
-  if (!row || row.status !== 'active') return
+    WHERE n.session_id = ?`).bind(job.sessionId).first<{ status: string; installation_id: string; schedule_token: string | null; subscription_json: string }>()
+  if (!row || row.status !== 'active' || row.schedule_token !== job.scheduleToken) return
   const subscription = JSON.parse(row.subscription_json) as PushSubscription
   const content = job.type === 'prayer'
     ? { title: 'A time to pray', body: 'Bring the day before God. Give thanks, speak honestly, and listen.', url: `/session/${job.sessionId}`, tag: `prayer-${job.sessionId}` }

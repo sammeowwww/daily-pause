@@ -12,7 +12,9 @@
     "typecheck": "tsc -b --pretty false",
     "deploy": "pnpm build && wrangler deploy",
     "db:migrate:local": "wrangler d1 execute daily-pause --local --file=worker/schema.sql",
-    "db:migrate:remote": "wrangler d1 execute daily-pause --remote --file=worker/schema.sql"
+    "db:migrate:remote": "wrangler d1 execute daily-pause --remote --file=worker/schema.sql",
+    "db:migrate:schedule-token:local": "wrangler d1 execute daily-pause --local --file=worker/migration-002-schedule-token.sql",
+    "db:migrate:schedule-token:remote": "wrangler d1 execute daily-pause --remote --file=worker/migration-002-schedule-token.sql"
   },
   "dependencies": {
     "@block65/webcrypto-web-push": "^2.0.0",
