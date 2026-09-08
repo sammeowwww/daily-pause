@@ -26,6 +26,7 @@ export function ScriptureSearch({ selection, onSelect, readOnly = false, onInser
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [selectedVerses, setSelectedVerses] = useState<Set<string>>(new Set())
+  const [added, setAdded] = useState(false)
   const [activeSuggestion, setActiveSuggestion] = useState(0)
   const suggestions = useMemo(() => bookSuggestions(query), [query])
 
@@ -76,6 +77,23 @@ export function ScriptureSearch({ selection, onSelect, readOnly = false, onInser
     const verses = (result.verses ?? verseRowsFromText(result.text)).filter((verse) => selectedVerses.has(verse.id))
     if (!verses.length) return
     onInsertQuote(formatVerseQuote(verses, result.canonical))
+    setSelectedVerses(new Set())
+    setAdded(true)
+    window.setTimeout(() => setAdded(false), 1600)
+  }
+
+  function passageReader(passage: ScriptureResult) {
+    const verses = passage.verses ?? verseRowsFromText(passage.text)
+    return <div className="passage-reader" role="group" aria-label={`${passage.canonical} verse selection`}>{verses.map((verse) => {
+      const selected = selectedVerses.has(verse.id)
+      return <button type="button" aria-pressed={selected} className={selected ? 'reading-verse selected' : 'reading-verse'} key={verse.id} onClick={() => toggleVerse(verse.id)}><sup>{verse.label}</sup>{verse.text}{' '}</button>
+    })}</div>
+  }
+
+  function selectionAction() {
+    if (!onInsertQuote || selectedVerses.size === 0) return null
+    const label = selectedVerses.size === 1 ? 'Add verse to journal' : `Add ${selectedVerses.size} verses to journal`
+    return <div className="verse-selection-bar"><button className="primary-button" onClick={insertQuote}><Quote size={18} /> {label}</button></div>
   }
 
   if (readOnly) {
@@ -96,7 +114,7 @@ export function ScriptureSearch({ selection, onSelect, readOnly = false, onInser
       {selection ? (
         <div className="selected-passage">
           <div className="row-between"><h3>{selection.canonical}</h3><button className="icon-button small" onClick={() => { onSelect?.(undefined); setResult(null); setQuery('') }} aria-label="Remove passage"><X size={18} /></button></div>
-          {result?.text ? <><p className="passage-text">{result.text}</p>{onInsertQuote && <><div className="verse-picker" aria-label="Select verses to quote">{(result.verses ?? verseRowsFromText(result.text)).map((verse) => <label className={selectedVerses.has(verse.id) ? 'verse-option selected' : 'verse-option'} key={verse.id}><input type="checkbox" checked={selectedVerses.has(verse.id)} onChange={() => toggleVerse(verse.id)} /><span><strong>{verse.label}</strong>{verse.text}</span></label>)}</div><button className="secondary-button" disabled={selectedVerses.size === 0} onClick={insertQuote}><Quote size={17} /> Insert selected verses</button></>} </> : <button className="text-button" onClick={() => void search()}>Load passage</button>}
+          {result?.text ? passageReader(result) : <button className="text-button" onClick={() => void search()}>Load passage</button>}
         </div>
       ) : (
         <>
@@ -117,12 +135,15 @@ export function ScriptureSearch({ selection, onSelect, readOnly = false, onInser
           {result && (
             <div className="search-result">
               <h3>{result.canonical}</h3>
-              <div className="verse-picker" aria-label="Select verses to quote">{(result.verses ?? verseRowsFromText(result.text)).map((verse) => <label className={selectedVerses.has(verse.id) ? 'verse-option selected' : 'verse-option'} key={verse.id}><input type="checkbox" checked={selectedVerses.has(verse.id)} onChange={() => toggleVerse(verse.id)} /><span><strong>{verse.label}</strong>{verse.text}</span></label>)}</div>
-              <div className="scripture-actions"><button className="secondary-button" onClick={() => onSelect?.({ reference: query, canonical: result.canonical, verseCount: result.verseCount, cachedText: result.text, cachedAt: Date.now() })}>Keep with this reflection</button>{onInsertQuote && <button className="secondary-button" disabled={selectedVerses.size === 0} onClick={insertQuote}><Quote size={17} /> Insert selected verses</button>}</div>
+              {passageReader(result)}
+              <button className="secondary-button" onClick={() => onSelect?.({ reference: query, canonical: result.canonical, verseCount: result.verseCount, cachedText: result.text, cachedAt: Date.now() })}>Save passage with reflection</button>
             </div>
           )}
         </>
       )}
+      <span className="visually-hidden" aria-live="polite">{added ? 'Added to journal' : selectedVerses.size ? `${selectedVerses.size} ${selectedVerses.size === 1 ? 'verse' : 'verses'} selected` : ''}</span>
+      {added && <div className="scripture-toast" role="status">Added to journal</div>}
+      {selectionAction()}
       <small>ESV® text is loaded online and used by permission. Full copyright details are in Settings.</small>
     </section>
   )
