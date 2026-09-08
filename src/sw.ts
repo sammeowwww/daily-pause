@@ -3,8 +3,14 @@ import { cleanupOutdatedCaches, precacheAndRoute } from 'workbox-precaching'
 
 declare let self: ServiceWorkerGlobalScope
 
+self.skipWaiting()
+
 precacheAndRoute(self.__WB_MANIFEST)
 cleanupOutdatedCaches()
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(self.clients.claim())
+})
 
 self.addEventListener('push', (event) => {
   const payload = event.data?.json() as { title?: string; body?: string; url?: string; tag?: string } | undefined
