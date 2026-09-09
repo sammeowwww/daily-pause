@@ -128,7 +128,7 @@ export function ScriptureSearch({ selection, onSelect, readOnly = false, onInser
         <>
           <div className="search-combobox">
           <div className="search-row">
-            <input role="combobox" aria-autocomplete="list" aria-expanded={suggestions.length > 0 || Boolean(chapterBook)} aria-controls={chapterBook ? 'bible-chapter-picker' : 'bible-book-suggestions'} value={query} onChange={(e) => { const value = e.target.value; setQuery(value); setChapterBook(findBibleBook(value)); setActiveSuggestion(0) }} onKeyDown={(e) => {
+            <input role="combobox" aria-autocomplete="list" aria-expanded={suggestions.length > 0 || Boolean(chapterBook)} aria-controls={chapterBook ? 'bible-chapter-picker' : 'bible-book-suggestions'} value={query} onChange={(e) => { const value = e.target.value; setQuery(value); setChapterBook(bookSuggestions(value).length ? undefined : findBibleBook(value)); setActiveSuggestion(0) }} onKeyDown={(e) => {
               if (e.key === 'ArrowDown' && suggestions.length) { e.preventDefault(); setActiveSuggestion((value) => Math.min(value + 1, suggestions.length - 1)) }
               else if (e.key === 'ArrowUp' && suggestions.length) { e.preventDefault(); setActiveSuggestion((value) => Math.max(value - 1, 0)) }
               else if (e.key === 'Escape') { setQuery(query.trim()); setChapterBook(undefined) }
