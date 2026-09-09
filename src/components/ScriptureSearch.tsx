@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { BookOpen, Quote, Search, X } from 'lucide-react'
 import { fetchScripture } from '../lib/api'
-import { applyBookSuggestion, bookSuggestions } from '../lib/bibleBooks'
+import { applyBookSuggestion, applyChapterSelection, bookSuggestions, BIBLE_BOOKS, findBibleBook, type BibleBook } from '../lib/bibleBooks'
 import { cachePassage, getCachedPassage } from '../lib/db'
 import { formatVerseQuote, verseRowsFromText } from '../lib/scripture'
 import { validScriptureReference } from '../lib/validation'
@@ -28,6 +28,7 @@ export function ScriptureSearch({ selection, onSelect, readOnly = false, onInser
   const [selectedVerses, setSelectedVerses] = useState<Set<string>>(new Set())
   const [added, setAdded] = useState(false)
   const [activeSuggestion, setActiveSuggestion] = useState(0)
+  const [chapterBook, setChapterBook] = useState<BibleBook | undefined>()
   const suggestions = useMemo(() => bookSuggestions(query), [query])
 
   useEffect(() => {
@@ -60,7 +61,14 @@ export function ScriptureSearch({ selection, onSelect, readOnly = false, onInser
 
   function chooseBook(book: string) {
     setQuery(applyBookSuggestion(query, book))
+    setChapterBook(BIBLE_BOOKS.find((candidate) => candidate.name === book))
     setActiveSuggestion(0)
+  }
+
+  function chooseChapter(chapter: number) {
+    if (!chapterBook) return
+    setQuery(applyChapterSelection(chapterBook, chapter))
+    setChapterBook(undefined)
   }
 
   function toggleVerse(id: string) {
@@ -120,10 +128,10 @@ export function ScriptureSearch({ selection, onSelect, readOnly = false, onInser
         <>
           <div className="search-combobox">
           <div className="search-row">
-            <input role="combobox" aria-autocomplete="list" aria-expanded={suggestions.length > 0} aria-controls="bible-book-suggestions" value={query} onChange={(e) => { setQuery(e.target.value); setActiveSuggestion(0) }} onKeyDown={(e) => {
+            <input role="combobox" aria-autocomplete="list" aria-expanded={suggestions.length > 0 || Boolean(chapterBook)} aria-controls={chapterBook ? 'bible-chapter-picker' : 'bible-book-suggestions'} value={query} onChange={(e) => { const value = e.target.value; setQuery(value); setChapterBook(findBibleBook(value)); setActiveSuggestion(0) }} onKeyDown={(e) => {
               if (e.key === 'ArrowDown' && suggestions.length) { e.preventDefault(); setActiveSuggestion((value) => Math.min(value + 1, suggestions.length - 1)) }
               else if (e.key === 'ArrowUp' && suggestions.length) { e.preventDefault(); setActiveSuggestion((value) => Math.max(value - 1, 0)) }
-              else if (e.key === 'Escape') setQuery(query.trim())
+              else if (e.key === 'Escape') { setQuery(query.trim()); setChapterBook(undefined) }
               else if (e.key === 'Enter' && suggestions.length) { e.preventDefault(); chooseBook(suggestions[activeSuggestion]) }
               else if (e.key === 'Enter') void search()
             }} placeholder="Try Psalm 23" aria-label="Bible reference" />
@@ -131,6 +139,10 @@ export function ScriptureSearch({ selection, onSelect, readOnly = false, onInser
           </div>
           {suggestions.length > 0 && <div className="book-suggestions" id="bible-book-suggestions" role="listbox" aria-label="Bible book suggestions">{suggestions.map((book, index) => <button key={book} role="option" aria-selected={index === activeSuggestion} className={index === activeSuggestion ? 'active' : ''} onMouseDown={(event) => event.preventDefault()} onClick={() => chooseBook(book)}>{book}</button>)}</div>}
           </div>
+          {chapterBook && <div className="chapter-picker" id="bible-chapter-picker" role="group" aria-label={`${chapterBook.name} chapters`}>
+            <span className="chapter-picker-label">Choose a chapter</span>
+            <div className="chapter-grid">{Array.from({ length: chapterBook.chapters }, (_, index) => index + 1).map((chapter) => <button type="button" key={chapter} onClick={() => chooseChapter(chapter)} aria-label={`${chapterBook.name} chapter ${chapter}`}>{chapter}</button>)}</div>
+          </div>}
           {error && <p className="form-error" role="alert">{error}</p>}
           {result && (
             <div className="search-result">

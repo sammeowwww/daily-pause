@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { applyBookSuggestion, bookSuggestions } from '../src/lib/bibleBooks'
+import { applyBookSuggestion, applyChapterSelection, bookSuggestions, findBibleBook } from '../src/lib/bibleBooks'
 import { formatVerseQuote, verseRowsFromText } from '../src/lib/scripture'
 
 describe('Bible book suggestions', () => {
@@ -10,6 +10,17 @@ describe('Bible book suggestions', () => {
 
   it('preserves a typed chapter when completing a book', () => {
     expect(applyBookSuggestion('Song 3:1', 'Song of Solomon')).toBe('Song of Solomon 3:1')
+  })
+
+  it('provides the complete chapter range for short and long books', () => {
+    expect(findBibleBook('Psalm')?.chapters).toBe(150)
+    expect(findBibleBook('Isaiah')?.chapters).toBe(66)
+    expect(findBibleBook('Philemon')?.chapters).toBe(1)
+    expect(findBibleBook('Rev')?.chapters).toBe(22)
+  })
+
+  it('formats a selected chapter as a searchable reference', () => {
+    expect(applyChapterSelection(findBibleBook('Psalms')!, 23)).toBe('Psalms 23')
   })
 })
 

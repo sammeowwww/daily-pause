@@ -4,6 +4,19 @@ import { describe, expect, it, vi } from 'vitest'
 import { ScriptureSearch } from '../src/components/ScriptureSearch'
 
 describe('continuous Scripture selection', () => {
+  it('shows a bounded chapter picker after choosing a suggested book', async () => {
+    render(<ScriptureSearch />)
+    const input = screen.getByRole('combobox', { name: 'Bible reference' })
+    await userEvent.type(input, 'psalm')
+    await userEvent.click(screen.getByRole('option', { name: 'Psalms' }))
+
+    expect(screen.getByRole('group', { name: 'Psalms chapters' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Psalms chapter 150' })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Psalms chapter 23' }))
+    expect(input).toHaveValue('Psalms 23')
+    expect(screen.queryByRole('group', { name: 'Psalms chapters' })).not.toBeInTheDocument()
+  })
+
   it('selects non-adjacent whole verses and inserts them into the journal', async () => {
     const onInsertQuote = vi.fn()
     render(<ScriptureSearch selection={{ reference: 'John 3:16-18', canonical: 'John 3:16–18', verseCount: 3, cachedText: '[16] First verse. [17] Second verse. [18] Third verse.' }} onInsertQuote={onInsertQuote} />)
