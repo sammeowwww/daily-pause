@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Check, ExternalLink, Music2, Pause, PauseCircle, Play, Save, Square } from 'lucide-react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ScriptureSearch } from '../components/ScriptureSearch'
+import { useNotesEditor } from '../hooks/useNotesEditor'
 import { cancelSessionNotifications, scheduleSessionNotifications } from '../lib/api'
 import { deleteSession, getSession, getSettings, putSession } from '../lib/db'
 import { formatDuration, pauseSession, remainingSeconds, resumeSession, statusAt } from '../lib/time'
@@ -16,9 +17,8 @@ export function SessionPage() {
   const [endOpen, setEndOpen] = useState(false)
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState('')
-  const notesRef = useRef<HTMLTextAreaElement>(null)
-  const cursorRef = useRef({ start: 0, end: 0 })
   const lastPhase = useRef<string | undefined>(undefined)
+  const notesEditor = useNotesEditor(session?.notes ?? '', (notes) => update({ notes }))
 
   useEffect(() => {
     void Promise.all([getSession(id), getSettings()]).then(([stored, appSettings]) => {
@@ -49,24 +49,6 @@ export function SessionPage() {
     const updated = { ...session, ...patch, updatedAt: Date.now() }
     setSession(updated)
     void putSession(updated)
-  }
-
-  function rememberCursor() {
-    const textarea = notesRef.current
-    if (textarea) cursorRef.current = { start: textarea.selectionStart, end: textarea.selectionEnd }
-  }
-
-  function insertQuote(quote: string) {
-    if (!session) return
-    const { start, end } = cursorRef.current
-    const prefix = start > 0 && !session.notes.slice(0, start).endsWith('\n') ? '\n\n' : ''
-    const suffix = end < session.notes.length && !session.notes.slice(end).startsWith('\n') ? '\n\n' : ''
-    const insertion = `${prefix}${quote}${suffix}`
-    const notes = session.notes.slice(0, start) + insertion + session.notes.slice(end)
-    const caret = start + insertion.length
-    cursorRef.current = { start: caret, end: caret }
-    update({ notes })
-    window.requestAnimationFrame(() => { notesRef.current?.focus(); notesRef.current?.setSelectionRange(caret, caret) })
   }
 
   async function finish() {
@@ -146,8 +128,8 @@ export function SessionPage() {
       {settings?.spotifyPlaylistUrl && <a className="spotify-button" href={settings.spotifyPlaylistUrl} target="_blank" rel="noreferrer"><Music2 size={19} /><span>Open reflection playlist</span><ExternalLink size={16} /></a>}
 
       <label className="title-field"><span className="eyebrow">Title <small>optional</small></span><input maxLength={120} value={session.title} onChange={(event) => update({ title: event.target.value })} placeholder="Give this reflection a title" /></label>
-      <label className="notes-editor"><span className="eyebrow">Your reflection</span><textarea ref={notesRef} value={session.notes} onSelect={rememberCursor} onBlur={rememberCursor} onChange={(event) => { cursorRef.current = { start: event.target.selectionStart, end: event.target.selectionEnd }; update({ notes: event.target.value }) }} placeholder="What is on your heart today? You can also paste a lyric and add its song or artist here…" /><small className="notes-save-status">Saved privately on this device as you type.</small></label>
-      <ScriptureSearch selection={session.bible} onSelect={(bible: BibleSelection | undefined) => update({ bible })} onInsertQuote={insertQuote} />
+      <label className="notes-editor"><span className="eyebrow">Your reflection</span><textarea ref={notesEditor.textareaRef} value={session.notes} onSelect={notesEditor.rememberSelection} onBlur={notesEditor.rememberSelection} onChange={notesEditor.changeNotes} placeholder="What is on your heart today? You can also paste a lyric and add its song or artist here…" /><small className="notes-save-status">Saved privately on this device as you type.</small></label>
+      <ScriptureSearch selection={session.bible} onSelect={(bible: BibleSelection | undefined) => update({ bible })} onInsertQuote={notesEditor.insertQuote} />
       {(untimed || isComplete) && <button className="primary-button wide" disabled={saving} onClick={() => void finish()}><Save size={19} /> {saving ? 'Saving…' : 'Save reflection'}</button>}
       {untimed && <button className="danger-button wide" onClick={() => setEndOpen(true)}>Discard draft</button>}
 

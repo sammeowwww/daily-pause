@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { ArrowLeft, Save, Trash2 } from 'lucide-react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ScriptureSearch } from '../components/ScriptureSearch'
+import { useNotesEditor } from '../hooks/useNotesEditor'
 import { deleteSession, getSession, putSession } from '../lib/db'
 import { formatDuration } from '../lib/time'
 import type { BibleSelection, ReflectionSession } from '../types'
@@ -12,9 +13,12 @@ export function ReflectionPage() {
   const [session, setSession] = useState<ReflectionSession>()
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
-  const notesRef = useRef<HTMLTextAreaElement>(null)
-  const cursorRef = useRef({ start: 0, end: 0 })
+  const notesEditor = useNotesEditor(session?.notes ?? '', updateNotes)
   useEffect(() => { void getSession(id).then(setSession) }, [id])
+
+  function updateNotes(notes: string) {
+    if (session) setSession({ ...session, notes })
+  }
 
   async function save() {
     if (!session || saving) return
@@ -35,19 +39,6 @@ export function ReflectionPage() {
     navigate('/history', { replace: true })
   }
 
-  function insertQuote(quote: string) {
-    if (!session) return
-    const { start, end } = cursorRef.current
-    const prefix = start > 0 && !session.notes.slice(0, start).endsWith('\n') ? '\n\n' : ''
-    const suffix = end < session.notes.length && !session.notes.slice(end).startsWith('\n') ? '\n\n' : ''
-    const insertion = `${prefix}${quote}${suffix}`
-    const notes = session.notes.slice(0, start) + insertion + session.notes.slice(end)
-    const caret = start + insertion.length
-    cursorRef.current = { start: caret, end: caret }
-    setSession({ ...session, notes })
-    window.requestAnimationFrame(() => { notesRef.current?.focus(); notesRef.current?.setSelectionRange(caret, caret) })
-  }
-
   if (!session) return <div className="empty-state"><h1>Reflection not found</h1><Link to="/history">Return to journal</Link></div>
   const date = new Date(session.savedAt ?? session.updatedAt)
   return (
@@ -56,8 +47,8 @@ export function ReflectionPage() {
       <header className="page-heading"><span className="eyebrow">{date.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}</span><h1>{session.title.trim() || 'Untitled reflection'}</h1><p>{session.mode === 'untimed' ? 'An untimed journal reflection' : `${formatDuration(session.durationSeconds)} of intentional quiet`}</p></header>
       {error && <p className="form-error" role="alert">{error}</p>}
       <label className="title-field"><span className="eyebrow">Title <small>optional</small></span><input maxLength={120} value={session.title} onChange={(event) => setSession({ ...session, title: event.target.value })} placeholder="Give this reflection a title" /></label>
-      <label className="notes-editor paper"><span className="eyebrow">Notes</span><textarea ref={notesRef} value={session.notes} onSelect={(event) => { cursorRef.current = { start: event.currentTarget.selectionStart, end: event.currentTarget.selectionEnd } }} onBlur={(event) => { cursorRef.current = { start: event.currentTarget.selectionStart, end: event.currentTarget.selectionEnd } }} onChange={(event) => { cursorRef.current = { start: event.target.selectionStart, end: event.target.selectionEnd }; setSession({ ...session, notes: event.target.value }) }} /></label>
-      <ScriptureSearch selection={session.bible} onSelect={(bible: BibleSelection | undefined) => setSession({ ...session, bible })} onInsertQuote={insertQuote} />
+      <label className="notes-editor paper"><span className="eyebrow">Notes</span><textarea ref={notesEditor.textareaRef} value={session.notes} onSelect={notesEditor.rememberSelection} onBlur={notesEditor.rememberSelection} onChange={notesEditor.changeNotes} /></label>
+      <ScriptureSearch selection={session.bible} onSelect={(bible: BibleSelection | undefined) => setSession({ ...session, bible })} onInsertQuote={notesEditor.insertQuote} />
       <div className="action-row"><button className="primary-button" disabled={saving} onClick={() => void save()}><Save size={18} /> {saving ? 'Saving…' : 'Save changes'}</button><button className="danger-button" onClick={() => void remove()}><Trash2 size={18} /> Delete</button></div>
     </div>
   )
