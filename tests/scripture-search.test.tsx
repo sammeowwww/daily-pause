@@ -3,8 +3,12 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { ScriptureSearch } from '../src/components/ScriptureSearch'
 
+const mocks = vi.hoisted(() => ({ fetchScripture: vi.fn() }))
+vi.mock('../src/lib/api', () => ({ fetchScripture: mocks.fetchScripture }))
+
 describe('continuous Scripture selection', () => {
-  it('shows a bounded chapter picker after choosing a suggested book', async () => {
+  it('shows a bounded chapter picker and immediately loads the chosen chapter', async () => {
+    mocks.fetchScripture.mockResolvedValueOnce({ query: 'Psalms 23', canonical: 'Psalm 23', verseCount: 1, text: '[1] The Lord is my shepherd.', verses: [{ id: '23-1', label: '1', text: 'The Lord is my shepherd.' }] })
     render(<ScriptureSearch />)
     const input = screen.getByRole('combobox', { name: 'Bible reference' })
     await userEvent.type(input, 'psalm')
@@ -15,6 +19,8 @@ describe('continuous Scripture selection', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Psalms chapter 23' }))
     expect(input).toHaveValue('Psalms 23')
     expect(screen.queryByRole('group', { name: 'Psalms chapters' })).not.toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Psalm 23' })).toBeInTheDocument()
+    expect(mocks.fetchScripture).toHaveBeenCalledWith('Psalms 23')
   })
 
   it('selects non-adjacent whole verses and inserts them into the journal', async () => {

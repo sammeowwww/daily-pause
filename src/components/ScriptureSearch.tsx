@@ -39,19 +39,20 @@ export function ScriptureSearch({ selection, onSelect, readOnly = false, onInser
     })()
   }, [selection, result])
 
-  async function search() {
-    if (!validScriptureReference(query)) {
+  async function loadReference(reference: string) {
+    if (!validScriptureReference(reference)) {
       setError('Enter a reference such as Psalm 23 or John 3:16–18.')
       return
     }
     setLoading(true)
     setError('')
     try {
-      const cached = await getCachedPassage(query)
-      const passage = cached ?? await fetchScripture(query)
+      const cached = await getCachedPassage(reference)
+      const passage = cached ?? await fetchScripture(reference)
       if (!cached) await cachePassage(passage)
       setResult(passage)
       setSelectedVerses(new Set())
+      return passage
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'The passage could not be loaded.')
     } finally {
@@ -65,10 +66,12 @@ export function ScriptureSearch({ selection, onSelect, readOnly = false, onInser
     setActiveSuggestion(0)
   }
 
-  function chooseChapter(chapter: number) {
+  async function chooseChapter(chapter: number) {
     if (!chapterBook) return
-    setQuery(applyChapterSelection(chapterBook, chapter))
+    const reference = applyChapterSelection(chapterBook, chapter)
+    setQuery(reference)
     setChapterBook(undefined)
+    await loadReference(reference)
   }
 
   function toggleVerse(id: string) {
@@ -110,7 +113,7 @@ export function ScriptureSearch({ selection, onSelect, readOnly = false, onInser
       <section className="scripture-card">
         <span className="eyebrow"><BookOpen size={15} /> Scripture</span>
         <h3>{selection.canonical}</h3>
-        {result?.text ? <p className="passage-text">{result.text}</p> : <button className="text-button" onClick={search}>Load passage</button>}
+        {result?.text ? <p className="passage-text">{result.text}</p> : <button className="text-button" onClick={() => void loadReference(query)}>Load passage</button>}
         <small>Scripture quotations are from the ESV® Bible (The Holy Bible, English Standard Version®), © 2001 by Crossway. Used by permission.</small>
       </section>
     )
@@ -122,7 +125,7 @@ export function ScriptureSearch({ selection, onSelect, readOnly = false, onInser
       {selection ? (
         <div className="selected-passage">
           <div className="row-between"><h3>{selection.canonical}</h3><button className="icon-button small" onClick={() => { onSelect?.(undefined); setResult(null); setQuery('') }} aria-label="Remove passage"><X size={18} /></button></div>
-          {result?.text ? passageReader(result) : <button className="text-button" onClick={() => void search()}>Load passage</button>}
+          {result?.text ? passageReader(result) : <button className="text-button" onClick={() => void loadReference(query)}>Load passage</button>}
         </div>
       ) : (
         <>
@@ -133,16 +136,17 @@ export function ScriptureSearch({ selection, onSelect, readOnly = false, onInser
               else if (e.key === 'ArrowUp' && suggestions.length) { e.preventDefault(); setActiveSuggestion((value) => Math.max(value - 1, 0)) }
               else if (e.key === 'Escape') { setQuery(query.trim()); setChapterBook(undefined) }
               else if (e.key === 'Enter' && suggestions.length) { e.preventDefault(); chooseBook(suggestions[activeSuggestion]) }
-              else if (e.key === 'Enter') void search()
+              else if (e.key === 'Enter') void loadReference(query)
             }} placeholder="Try Psalm 23" aria-label="Bible reference" />
-            <button className="icon-button solid" onClick={() => void search()} disabled={loading} aria-label="Search Scripture"><Search size={19} /></button>
+            <button className="icon-button solid" onClick={() => void loadReference(query)} disabled={loading} aria-label="Search Scripture"><Search size={19} /></button>
           </div>
           {suggestions.length > 0 && <div className="book-suggestions" id="bible-book-suggestions" role="listbox" aria-label="Bible book suggestions">{suggestions.map((book, index) => <button key={book} role="option" aria-selected={index === activeSuggestion} className={index === activeSuggestion ? 'active' : ''} onMouseDown={(event) => event.preventDefault()} onClick={() => chooseBook(book)}>{book}</button>)}</div>}
           </div>
           {chapterBook && <div className="chapter-picker" id="bible-chapter-picker" role="group" aria-label={`${chapterBook.name} chapters`}>
             <span className="chapter-picker-label">Choose a chapter</span>
-            <div className="chapter-grid">{Array.from({ length: chapterBook.chapters }, (_, index) => index + 1).map((chapter) => <button type="button" key={chapter} onClick={() => chooseChapter(chapter)} aria-label={`${chapterBook.name} chapter ${chapter}`}>{chapter}</button>)}</div>
+            <div className="chapter-grid">{Array.from({ length: chapterBook.chapters }, (_, index) => index + 1).map((chapter) => <button type="button" key={chapter} disabled={loading} onClick={() => void chooseChapter(chapter)} aria-label={`${chapterBook.name} chapter ${chapter}`}>{chapter}</button>)}</div>
           </div>}
+          {loading && <p className="scripture-loading" role="status">Loading passage…</p>}
           {error && <p className="form-error" role="alert">{error}</p>}
           {result && (
             <div className="search-result">
