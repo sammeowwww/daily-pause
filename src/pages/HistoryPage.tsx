@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { BookOpen, ChevronRight, History } from 'lucide-react'
+import { BookOpen, ChevronRight, History, Home } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { getSessions } from '../lib/db'
 import { formatDuration } from '../lib/time'
@@ -10,7 +10,7 @@ export function HistoryPage() {
   useEffect(() => { void getSessions().then((all) => setSessions(all.filter((item) => item.status === 'saved'))) }, [])
 
   return (
-    <div className="stack">
+    <div className="stack history-page">
       <header className="page-heading"><span className="eyebrow">Your private journal</span><h1>Past reflections</h1><p>A record of the moments you chose to slow down.</p></header>
       {sessions.length === 0 ? (
         <div className="empty-state"><History /><h2>Your journal is quiet for now.</h2><p>Saved reflections will appear here.</p><Link className="secondary-button" to="/new">Begin your first pause</Link></div>
@@ -25,6 +25,7 @@ export function HistoryPage() {
           ))}
         </div>
       )}
+      <Link className="home-fab" to="/"><Home size={19} /><span>Home</span></Link>
     </div>
   )
 }
