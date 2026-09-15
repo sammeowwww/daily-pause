@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { applyBookSuggestion, applyChapterSelection, bookSuggestions, findBibleBook } from '../src/lib/bibleBooks'
+import { adjacentChapterReference, applyBookSuggestion, applyChapterSelection, bookSuggestions, findBibleBook, referenceChapter } from '../src/lib/bibleBooks'
 import { formatVerseQuote, verseRowsFromText } from '../src/lib/scripture'
 
 describe('Bible book suggestions', () => {
@@ -21,6 +21,13 @@ describe('Bible book suggestions', () => {
 
   it('formats a selected chapter as a searchable reference', () => {
     expect(applyChapterSelection(findBibleBook('Psalms')!, 23)).toBe('Psalms 23')
+  })
+
+  it('parses canonical references and stays within book boundaries', () => {
+    expect(referenceChapter('Psalm 23:1–4')).toMatchObject({ book: { name: 'Psalms' }, chapter: 23 })
+    expect(adjacentChapterReference('John 3:16–18', 1)).toBe('John 4')
+    expect(adjacentChapterReference('Genesis 1', -1)).toBeUndefined()
+    expect(adjacentChapterReference('Revelation 22', 1)).toBeUndefined()
   })
 })
 

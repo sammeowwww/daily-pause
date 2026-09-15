@@ -64,3 +64,31 @@ export function applyChapterSelection(book: BibleBook, chapter: number): string 
   if (!Number.isInteger(chapter) || chapter < 1 || chapter > book.chapters) throw new RangeError('Invalid Bible chapter')
   return `${book.name} ${chapter}`
 }
+
+export interface BibleChapterLocation {
+  book: BibleBook
+  chapter: number
+}
+
+function escapePattern(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').trim().replace(/\s+/g, '\\s+')
+}
+
+export function referenceChapter(reference: string): BibleChapterLocation | undefined {
+  for (const book of BIBLE_BOOKS) {
+    const candidates = [book.name, ...book.aliases].sort((left, right) => right.length - left.length)
+    for (const candidate of candidates) {
+      const match = reference.trim().match(new RegExp(`^${escapePattern(candidate)}\\s+(\\d+)`, 'i'))
+      const chapter = Number(match?.[1])
+      if (Number.isInteger(chapter) && chapter >= 1 && chapter <= book.chapters) return { book, chapter }
+    }
+  }
+  return undefined
+}
+
+export function adjacentChapterReference(reference: string, amount: -1 | 1): string | undefined {
+  const location = referenceChapter(reference)
+  if (!location) return undefined
+  const chapter = location.chapter + amount
+  return chapter >= 1 && chapter <= location.book.chapters ? applyChapterSelection(location.book, chapter) : undefined
+}

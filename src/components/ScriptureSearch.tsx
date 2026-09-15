@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
-import { BookOpen, Quote, Search, X } from 'lucide-react'
+import { BookOpen, ChevronLeft, ChevronRight, Quote, Search, X } from 'lucide-react'
 import { fetchScripture } from '../lib/api'
-import { applyBookSuggestion, applyChapterSelection, bookSuggestions, BIBLE_BOOKS, findBibleBook, type BibleBook } from '../lib/bibleBooks'
+import { adjacentChapterReference, applyBookSuggestion, applyChapterSelection, bookSuggestions, BIBLE_BOOKS, findBibleBook, referenceChapter, type BibleBook } from '../lib/bibleBooks'
 import { cachePassage, getCachedPassage } from '../lib/db'
 import { formatVerseQuote, verseRowsFromText } from '../lib/scripture'
 import { validScriptureReference } from '../lib/validation'
@@ -93,12 +93,39 @@ export function ScriptureSearch({ selection, onSelect, readOnly = false, onInser
     window.setTimeout(() => setAdded(false), 1600)
   }
 
+  function savedSelection(passage: ScriptureResult, reference: string): BibleSelection {
+    return { reference, canonical: passage.canonical, verseCount: passage.verseCount, cachedText: passage.text, cachedAt: Date.now() }
+  }
+
+  async function moveChapter(amount: -1 | 1) {
+    if (!result) return
+    const reference = adjacentChapterReference(result.canonical, amount) ?? adjacentChapterReference(query, amount)
+    if (!reference) return
+    const previousQuery = query
+    setQuery(reference)
+    const passage = await loadReference(reference)
+    if (!passage) {
+      setQuery(previousQuery)
+      return
+    }
+    if (selection) onSelect?.(savedSelection(passage, reference))
+  }
+
   function passageReader(passage: ScriptureResult) {
     const verses = passage.verses ?? verseRowsFromText(passage.text)
     return <div className="passage-reader" role="group" aria-label={`${passage.canonical} verse selection`}>{verses.map((verse) => {
       const selected = selectedVerses.has(verse.id)
       return <button type="button" aria-pressed={selected} className={selected ? 'reading-verse selected' : 'reading-verse'} key={verse.id} onClick={() => toggleVerse(verse.id)}><sup>{verse.label}</sup>{verse.text}{' '}</button>
     })}</div>
+  }
+
+  function chapterNavigation(passage: ScriptureResult) {
+    const location = referenceChapter(passage.canonical) ?? referenceChapter(passage.query)
+    if (!location) return null
+    return <nav className="passage-navigation" aria-label="Chapter navigation">
+      <button type="button" className="secondary-button" disabled={loading || location.chapter === 1} onClick={() => void moveChapter(-1)}><ChevronLeft size={18} /> Previous chapter</button>
+      <button type="button" className="secondary-button" disabled={loading || location.chapter === location.book.chapters} onClick={() => void moveChapter(1)}>Next chapter <ChevronRight size={18} /></button>
+    </nav>
   }
 
   function selectionAction() {
@@ -125,7 +152,7 @@ export function ScriptureSearch({ selection, onSelect, readOnly = false, onInser
       {selection ? (
         <div className="selected-passage">
           <div className="row-between"><h3>{selection.canonical}</h3><button className="icon-button small" onClick={() => { onSelect?.(undefined); setResult(null); setQuery('') }} aria-label="Remove passage"><X size={18} /></button></div>
-          {result?.text ? passageReader(result) : <button className="text-button" onClick={() => void loadReference(query)}>Load passage</button>}
+          {result?.text ? <>{passageReader(result)}{chapterNavigation(result)}</> : <button className="text-button" onClick={() => void loadReference(query)}>Load passage</button>}
         </div>
       ) : (
         <>
@@ -146,17 +173,18 @@ export function ScriptureSearch({ selection, onSelect, readOnly = false, onInser
             <span className="chapter-picker-label">Choose a chapter</span>
             <div className="chapter-grid">{Array.from({ length: chapterBook.chapters }, (_, index) => index + 1).map((chapter) => <button type="button" key={chapter} disabled={loading} onClick={() => void chooseChapter(chapter)} aria-label={`${chapterBook.name} chapter ${chapter}`}>{chapter}</button>)}</div>
           </div>}
-          {loading && <p className="scripture-loading" role="status">Loading passage…</p>}
-          {error && <p className="form-error" role="alert">{error}</p>}
           {result && (
             <div className="search-result">
               <h3>{result.canonical}</h3>
               {passageReader(result)}
-              <button className="secondary-button" onClick={() => onSelect?.({ reference: query, canonical: result.canonical, verseCount: result.verseCount, cachedText: result.text, cachedAt: Date.now() })}>Save passage with reflection</button>
+              {chapterNavigation(result)}
+              <button className="secondary-button" onClick={() => onSelect?.(savedSelection(result, query))}>Save passage with reflection</button>
             </div>
           )}
         </>
       )}
+      {error && <p className="form-error" role="alert">{error}</p>}
+      {loading && <p className="scripture-loading" role="status">Loading passage…</p>}
       <span className="visually-hidden" aria-live="polite">{added ? 'Added to journal' : selectedVerses.size ? `${selectedVerses.size} ${selectedVerses.size === 1 ? 'verse' : 'verses'} selected` : ''}</span>
       {added && <div className="scripture-toast" role="status">Added to journal</div>}
       {selectionAction()}
