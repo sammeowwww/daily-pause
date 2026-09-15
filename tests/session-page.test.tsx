@@ -46,4 +46,9 @@ describe('saving a reflection', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('could not be saved')
     expect(screen.getByRole('button', { name: 'Save reflection' })).toBeEnabled()
   })
+
+  it('marks the private-save message for separation from the notes', async () => {
+    renderSession()
+    expect(await screen.findByText('Saved privately on this device as you type.')).toHaveClass('notes-save-status')
+  })
 })
