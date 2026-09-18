@@ -137,3 +137,8 @@ h2 { font-size: 1.55rem; line-height: 1.12; margin-bottom: .5rem; }
 .scripture-note-quote blockquote { margin:0; padding:16px; border-left:3px solid var(--gold); border-radius:0 12px 12px 0; background:var(--green-soft); }
 .scripture-note-quote sup { color:var(--gold); }
 .scripture-note-quote cite { font-size:.85rem; font-style:normal; }
+.scripture-note-quote [role='button'] { cursor:pointer; }
+.scripture-note-quote [role='button']:focus-visible { outline:2px solid var(--gold); outline-offset:3px; }
+.quote-actions-backdrop { position:fixed; inset:0; z-index:100; background:rgba(12,22,18,.25); display:flex; justify-content:center; align-items:center; padding:20px; padding-bottom:calc(20px + env(safe-area-inset-bottom)); }
+.quote-actions { width:min(100%,320px); padding:20px; border:1px solid var(--line); border-radius:20px; color:var(--text); background:var(--surface-strong); box-shadow:var(--shadow); }
+.quote-actions p { margin-bottom:14px; overflow-wrap:anywhere; }
