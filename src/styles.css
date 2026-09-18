@@ -142,3 +142,7 @@ h2 { font-size: 1.55rem; line-height: 1.12; margin-bottom: .5rem; }
 .quote-actions-backdrop { position:fixed; inset:0; z-index:100; background:rgba(12,22,18,.25); display:flex; justify-content:center; align-items:center; padding:20px; padding-bottom:calc(20px + env(safe-area-inset-bottom)); }
 .quote-actions { width:min(100%,320px); padding:20px; border:1px solid var(--line); border-radius:20px; color:var(--text); background:var(--surface-strong); box-shadow:var(--shadow); }
 .quote-actions p { margin-bottom:14px; overflow-wrap:anywhere; }
+.journal-search label { display:block; margin-bottom:8px; font-weight:600; }
+.journal-search .search-row { align-items:center; }
+.journal-search .text-button { min-height:44px; flex-shrink:0; }
+.journal-search p { margin:8px 0 0; color:var(--muted); font-size:.85rem; }
