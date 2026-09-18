@@ -21,7 +21,6 @@ export function useReflectionEditor(session: ReflectionSession | undefined, onCh
     content: session ? sessionDocument(session) : documentFromText(''),
     editorProps: {
       attributes: { role: 'textbox', 'aria-label': 'Reflection notes', 'aria-multiline': 'true', class: 'rich-notes' },
-      transformPastedHTML: () => '',
     },
     onUpdate: ({ editor: current }) => {
       const notesDocument = parseNotesDocument({ ...current.getJSON(), version: 1 })

@@ -22,6 +22,14 @@ function currentText() {
 afterEach(cleanup)
 
 describe('reflection editor', () => {
+  it('preserves pasted webpage text while excluding unsupported HTML', () => {
+    render(<Harness session={makeUntimedSession(1000)} />)
+    act(() => {
+      controls.editor!.view.pasteHTML('<p>Copied <strong>formatted</strong> note.</p><script>alert(1)</script><img src=x onerror=alert(1)>', new Event('paste') as ClipboardEvent)
+    })
+    expect(currentText()).toBe('Copied formatted note.')
+    expect(controls.editor!.getHTML()).not.toMatch(/script|onerror|<img/)
+  })
   it('inserts a structured quote, places the caret below it and survives timer rerenders', async () => {
     const session = makeUntimedSession(1000)
     const changed = vi.fn()
