@@ -18,7 +18,7 @@ describe('journal backup', () => {
     const backup = createBackup(settings, [makeSession(60, 1_000)])
     expect(parseBackup(backup).sessions).toHaveLength(1)
     expect(backup.format).toBe('daily-pause-backup')
-    expect(backup.version).toBe(2)
+    expect(backup.version).toBe(3)
   })
 
   it('upgrades a version one backup without losing reflections', () => {
@@ -27,7 +27,7 @@ describe('journal backup', () => {
     delete (legacy.sessions[0] as Partial<(typeof legacy.sessions)[number]>).mode
     delete (legacy.sessions[0] as Partial<(typeof legacy.sessions)[number]>).title
     const restored = parseBackup(legacy)
-    expect(restored.version).toBe(2)
+    expect(restored.version).toBe(3)
     expect(restored.settings.defaultPrayerLeadSeconds).toBe(120)
     expect(restored.sessions[0]).toMatchObject({ mode: 'timed', title: '' })
   })

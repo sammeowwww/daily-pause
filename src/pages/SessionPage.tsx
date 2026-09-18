@@ -2,7 +2,9 @@ import { useEffect, useRef, useState } from 'react'
 import { Check, ExternalLink, Music2, Pause, PauseCircle, Play, Save, Square } from 'lucide-react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ScriptureSearch } from '../components/ScriptureSearch'
-import { useNotesEditor } from '../hooks/useNotesEditor'
+import { useReflectionEditor } from '../hooks/useReflectionEditor'
+import { NotesEditor } from '../components/NotesEditor'
+import { withNotesDocument } from '../lib/notes'
 import { cancelSessionNotifications, scheduleSessionNotifications } from '../lib/api'
 import { deleteSession, getSession, getSettings, putSession } from '../lib/db'
 import { formatDuration, pauseSession, remainingSeconds, resumeSession, statusAt } from '../lib/time'
@@ -18,7 +20,7 @@ export function SessionPage() {
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState('')
   const lastPhase = useRef<string | undefined>(undefined)
-  const notesEditor = useNotesEditor(session?.notes ?? '', (notes) => update({ notes }))
+  const notesEditor = useReflectionEditor(session, update)
 
   useEffect(() => {
     void Promise.all([getSession(id), getSettings()]).then(([stored, appSettings]) => {
@@ -56,7 +58,7 @@ export function SessionPage() {
     setSaving(true)
     setSaveError('')
     const saved: ReflectionSession = {
-      ...session,
+      ...withNotesDocument(session),
       title: session.title.trim(),
       bible: session.bible ? { ...session.bible, cachedText: undefined } : undefined,
       status: 'saved',
@@ -128,7 +130,7 @@ export function SessionPage() {
       {settings?.spotifyPlaylistUrl && <a className="spotify-button" href={settings.spotifyPlaylistUrl} target="_blank" rel="noreferrer"><Music2 size={19} /><span>Open reflection playlist</span><ExternalLink size={16} /></a>}
 
       <label className="title-field"><span className="eyebrow">Title <small>optional</small></span><input maxLength={120} value={session.title} onChange={(event) => update({ title: event.target.value })} placeholder="Give this reflection a title" /></label>
-      <label className="notes-editor"><span className="eyebrow">Your reflection</span><textarea ref={notesEditor.textareaRef} value={session.notes} onSelect={notesEditor.rememberSelection} onBlur={notesEditor.rememberSelection} onChange={notesEditor.changeNotes} placeholder="What is on your heart today? You can also paste a lyric and add its song or artist here…" /><small className="notes-save-status">Saved privately on this device as you type.</small></label>
+      <div className="notes-editor"><span className="eyebrow">Your reflection</span><NotesEditor editor={notesEditor.editor} /><small className="notes-save-status">Saved privately on this device as you type.</small></div>
       <ScriptureSearch selection={session.bible} onSelect={(bible: BibleSelection | undefined) => update({ bible })} onInsertQuote={notesEditor.insertQuote} />
       {(untimed || isComplete) && <button className="primary-button wide" disabled={saving} onClick={() => void finish()}><Save size={19} /> {saving ? 'Saving…' : 'Save reflection'}</button>}
       {untimed && <button className="danger-button wide" onClick={() => setEndOpen(true)}>Discard draft</button>}

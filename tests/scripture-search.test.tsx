@@ -39,8 +39,10 @@ describe('continuous Scripture selection', () => {
     expect(first).toHaveAttribute('aria-pressed', 'true')
     expect(third).toHaveClass('selected')
     await userEvent.click(screen.getByRole('button', { name: 'Add 2 verses to journal' }))
-    expect(onInsertQuote).toHaveBeenCalledWith(expect.stringContaining('[16] First verse.'))
-    expect(onInsertQuote).toHaveBeenCalledWith(expect.stringContaining('[18] Third verse.'))
+    expect(onInsertQuote).toHaveBeenCalledWith({
+      reference: 'John 3:16–18',
+      verses: [expect.objectContaining({ label: '16', text: 'First verse.' }), expect.objectContaining({ label: '18', text: 'Third verse.' })],
+    })
     expect(screen.queryByRole('button', { name: 'Add 2 verses to journal' })).not.toBeInTheDocument()
     expect(screen.getByRole('status')).toHaveTextContent('Added to journal')
   })

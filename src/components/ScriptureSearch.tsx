@@ -12,15 +12,15 @@ import {
   type BibleBook,
 } from '../lib/bibleBooks'
 import { cachePassage, getCachedPassage } from '../lib/db'
-import { formatVerseQuote, verseRowsFromText } from '../lib/scripture'
+import { verseRowsFromText } from '../lib/scripture'
 import { validScriptureReference } from '../lib/validation'
-import type { BibleSelection, ScriptureResult, ScriptureVerse } from '../types'
+import type { BibleSelection, ScriptureResult, ScriptureVerse, ScriptureQuote } from '../types'
 
 interface Props {
   selection?: BibleSelection
   onSelect?: (selection: BibleSelection | undefined) => void
   readOnly?: boolean
-  onInsertQuote?: (quote: string) => void
+  onInsertQuote?: (quote: ScriptureQuote) => void
 }
 
 interface PassageReaderProps {
@@ -236,7 +236,7 @@ export function ScriptureSearch({ selection, onSelect, readOnly = false, onInser
     if (!result || !onInsertQuote) return
     const verses = passageVerses(result).filter((verse) => selectedVerses.has(verse.id))
     if (!verses.length) return
-    onInsertQuote(formatVerseQuote(verses, result.canonical))
+    onInsertQuote({ reference: result.canonical, verses })
     setSelectedVerses(new Set())
     setAdded(true)
     window.setTimeout(() => setAdded(false), 1600)

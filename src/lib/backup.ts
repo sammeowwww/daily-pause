@@ -1,28 +1,32 @@
 import { normalizeSession, normalizeSettings } from './db'
 import type { AppSettings, BackupFile, ReflectionSession } from '../types'
+import { withNotesDocument } from './notes'
 
 export function createBackup(settings: AppSettings, sessions: ReflectionSession[]): BackupFile {
   return {
     format: 'daily-pause-backup',
-    version: 2,
+    version: 3,
     exportedAt: new Date().toISOString(),
     settings,
-    sessions,
+    sessions: sessions.map(withNotesDocument),
   }
 }
 
 export function parseBackup(value: unknown): BackupFile {
   if (!value || typeof value !== 'object') throw new Error('This is not a Daily Pause backup.')
   const backup = value as Partial<BackupFile>
-  if (backup.format !== 'daily-pause-backup' || ![1, 2].includes(Number(backup.version)) || !backup.settings || !Array.isArray(backup.sessions)) {
+  if (backup.format !== 'daily-pause-backup' || ![1, 2, 3].includes(Number(backup.version)) || !backup.settings || !Array.isArray(backup.sessions)) {
     throw new Error('This backup format is not supported.')
   }
   return {
     format: 'daily-pause-backup',
-    version: 2,
+    version: 3,
     exportedAt: backup.exportedAt ?? new Date().toISOString(),
     settings: normalizeSettings(backup.settings),
-    sessions: backup.sessions.map(normalizeSession),
+    sessions: backup.sessions.map((session) => {
+      if (!session || typeof session.notes !== 'string' || typeof session.id !== 'string') throw new Error('Invalid reflection in backup.')
+      return withNotesDocument(normalizeSession(session))
+    }),
   }
 }
 

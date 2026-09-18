@@ -22,6 +22,7 @@ export interface ReflectionSession {
   durationSeconds: number
   status: SessionStatus
   notes: string
+  notesDocument?: NotesDocument
   bible?: BibleSelection
   createdAt: number
   updatedAt: number
@@ -59,8 +60,23 @@ export interface PassageCacheEntry extends ScriptureResult {
 
 export interface BackupFile {
   format: 'daily-pause-backup'
-  version: 2
+  version: 3
   exportedAt: string
   settings: AppSettings
   sessions: ReflectionSession[]
+}
+
+export interface ScriptureQuote {
+  reference: string
+  verses: ScriptureVerse[]
+}
+
+export type NotesBlock =
+  | { type: 'paragraph'; content?: Array<{ type: 'text'; text: string } | { type: 'hardBreak' }> }
+  | { type: 'scriptureQuote'; attrs: ScriptureQuote }
+
+export interface NotesDocument {
+  version: 1
+  type: 'doc'
+  content: NotesBlock[]
 }
