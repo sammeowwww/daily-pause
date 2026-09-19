@@ -128,10 +128,10 @@ h2 { font-size: 1.55rem; line-height: 1.12; margin-bottom: .5rem; }
 @media (prefers-reduced-motion: reduce) { *,*::before,*::after { scroll-behavior:auto!important; transition-duration:.01ms!important; animation-duration:.01ms!important; } }
 .install-card,.toast { background:#24443b; color:#fffaf2; }
 .icon-button.solid { background:#24443b; color:#fffaf2; }
-.rich-notes { min-height:300px; padding:16px; border:1px solid var(--line); border-radius:18px; background:var(--surface-strong); color:var(--text); font-size:1rem; line-height:1.7; overflow-wrap:anywhere; white-space:pre-wrap; }
+.rich-notes { height:300px; overflow-y:auto; padding:16px; border:1px solid var(--line); border-radius:18px; background:var(--surface-strong); color:var(--text); font-size:1rem; line-height:1.7; overflow-wrap:anywhere; white-space:pre-wrap; }
 .rich-notes:focus { outline:2px solid var(--gold); outline-offset:2px; }
 .rich-notes p { margin:0 0 .65em; }
-.paper .rich-notes { min-height:380px; }
+.paper .rich-notes { height:380px; }
 .notes-editor .rich-notes-container + .notes-save-status { display:block; margin-top:16px; }
 .scripture-note-quote { position:relative; margin:16px 0; }
 .scripture-note-quote blockquote { margin:0; padding:16px; border-left:3px solid var(--gold); border-radius:0 12px 12px 0; background:var(--green-soft); }
